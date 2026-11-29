@@ -15,6 +15,16 @@ import {
 } from "./base.js";
 import { tokenizePath, compareValues, getTextAtPath } from "./utils.js";
 
+/**
+ * Identity of an item across the store's flat indexes.
+ *
+ * Namespace labels cannot contain `:` but item keys can, so joining both with
+ * `:` would make `["a"], "b:c"` and `["a", "b"], "c"` look like the same item.
+ */
+function itemKey(namespace: string[], key: string): string {
+  return JSON.stringify([namespace, key]);
+}
+
 function validateMemoryNamespace(namespace: string[]): void {
   validateNamespace(namespace, { allowReservedRoot: true });
 
@@ -105,8 +115,7 @@ export class InMemoryStore extends BaseStore {
         results.push(null);
       } else if ("value" in op) {
         // PutOperation
-        const key = `${op.namespace.join(":")}:${op.key}`;
-        putOps.set(key, op);
+        putOps.set(itemKey(op.namespace, op.key), op);
         results.push(null);
       } else if ("matchConditions" in op) {
         // ListNamespacesOperation
@@ -335,7 +344,7 @@ export class InMemoryStore extends BaseStore {
     const kept: Array<[number | undefined, Item]> = [];
 
     for (const [score, item] of sortedResults) {
-      const key = `${item.namespace.join(":")}:${item.key}`;
+      const key = itemKey(item.namespace, item.key);
       if (seen.has(key)) continue;
 
       const ix = seen.size;
@@ -351,7 +360,7 @@ export class InMemoryStore extends BaseStore {
 
     if (scoreless.length && kept.length < limit) {
       for (const item of scoreless.slice(0, limit - kept.length)) {
-        const key = `${item.namespace.join(":")}:${item.key}`;
+        const key = itemKey(item.namespace, item.key);
         if (!seen.has(key)) {
           seen.add(key);
           kept.push([undefined, item]);
